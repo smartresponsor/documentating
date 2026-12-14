@@ -23,6 +23,16 @@ if (!fs.existsSync(ui) || createHash('sha256').update(fs.readFileSync(ui)).diges
   process.exit(1)
 }
 
+function gitValue(...args) {
+  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' })
+  if (result.error || result.status !== 0) throw new Error(`Cannot read the source Git revision: ${result.error ?? result.stderr}`)
+  return result.stdout.trim()
+}
+
+const head = gitValue('rev-parse', '--verify', 'HEAD')
+const epoch = gitValue('show', '-s', '--format=%ct', head)
+if (!/^\d+$/.test(epoch)) throw new Error('Invalid source commit timestamp')
+
 const result = spawnSync(process.execPath, [
   antoraBin,
   'antora-playbook-local-ui.yml',
@@ -31,7 +41,7 @@ const result = spawnSync(process.execPath, [
 ], {
   cwd: root,
   stdio: 'inherit',
-  env: process.env,
+  env: { ...process.env, SOURCE_DATE_EPOCH: epoch },
 })
 
 if (result.error) {
@@ -39,4 +49,8 @@ if (result.error) {
   process.exit(1)
 }
 
+if (gitValue('rev-parse', '--verify', 'HEAD') !== head) {
+  console.error('[documentating] Source HEAD changed during Antora generation. Do not publish this output.')
+  process.exit(1)
+}
 process.exit(result.status ?? 1)
