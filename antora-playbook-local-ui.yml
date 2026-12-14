@@ -16,7 +16,7 @@ ui:
 
 antora:
   extensions:
-    - require: '@antora/lunr-extension'
+    - require: ./tools/antora-stable-output.cjs
       index_latest_only: true
       snippet_length: 160
       languages: [en, ru]
