@@ -7,7 +7,7 @@ Canonical repository contract:
 - Canonical site engine: Antora
 - Canonical playbook: `antora-playbook.yml`
 - Canonical source build helper: `tools/build_antora_site.py`
-- Canonical publish owner: `.github/workflows/gh-pages.yml`
+- Publish the verified static artifact to `gh-pages` from a local build; see [local publication](LOCAL_PUBLICATION.md). The Actions workflow is not required to build the artifact.
 - Canonical static asset source: `assets/`
 - Generated Antora source tree: `.antora-src/`
 - Supplemental Antora UI overrides: `supplemental-ui/`

@@ -11,8 +11,7 @@ content:
 
 ui:
   bundle:
-    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
-    snapshot: true
+    url: https://gitlab.com/antora/antora-ui-default/-/jobs/18623053396/artifacts/raw/build/ui-bundle.zip
   supplemental_files: ./supplemental-ui
 
 antora:

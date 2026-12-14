@@ -79,7 +79,7 @@ The observer does not receive the containing system.
 
 It receives a projection that preserves some distinctions and erases others.
 
-This is the engineering continuation of the observer-relative distinguishability argument developed in xref:what-does-schrodingers-cat-look-like-to-an-electron.adoc[What Does Schrödinger's Cat Look Like to an Electron?].
+This is the engineering continuation of the observer-relative distinguishability argument developed in xref:article/what-does-schrodingers-cat-look-like-to-an-electron.adoc[What Does Schrödinger's Cat Look Like to an Electron?].
 
 == Observer-Relative Equivalence
 

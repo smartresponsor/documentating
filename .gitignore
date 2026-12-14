@@ -40,7 +40,6 @@ Thumbs.db
 #  📦 Node / Frontend
 # ──────────────────────────────────────────────
 /node_modules/
-/package-lock.json
 /yarn.lock
 /pnpm-lock.yaml
 
@@ -134,3 +133,5 @@ Thumbs.db
 /var/report/local/
 /var/report/inspection/
 /var/payment-create-endpoint-error.txt
+
+/vendor/antora-ui/ui-bundle.zip
