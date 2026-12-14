@@ -30,8 +30,6 @@ function gitValue(...args) {
 }
 
 const head = gitValue('rev-parse', '--verify', 'HEAD')
-const epoch = gitValue('show', '-s', '--format=%ct', head)
-if (!/^\d+$/.test(epoch)) throw new Error('Invalid source commit timestamp')
 
 const result = spawnSync(process.execPath, [
   antoraBin,
@@ -41,7 +39,7 @@ const result = spawnSync(process.execPath, [
 ], {
   cwd: root,
   stdio: 'inherit',
-  env: { ...process.env, SOURCE_DATE_EPOCH: epoch },
+  env: process.env,
 })
 
 if (result.error) {

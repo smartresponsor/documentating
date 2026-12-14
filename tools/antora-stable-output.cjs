@@ -2,15 +2,21 @@
 
 // Keep the ordering adapter local to the pinned Lunr extension.
 const lunr = require('@antora/lunr-extension')
+const { execFileSync } = require('node:child_process')
+const { resolve } = require('node:path')
+const repo = resolve(__dirname, '..')
+const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0
 const identity = page => [page.out?.path, page.src.component, page.src.version, page.src.module, page.src.relative].join('\0')
 
 module.exports.register = function ({ config }) {
   const context = this
-  context.on('siteMapped', ({ playbook, siteCatalog }) => {
-    const epoch = playbook.env.SOURCE_DATE_EPOCH
-    if (!/^\d+$/.test(epoch || '')) throw new Error('The local runner must provide the source commit timestamp')
-    const stamp = new Date(Number(epoch) * 1000).toISOString()
+  const head = git('rev-parse', '--verify', 'HEAD')
+  const epoch = git('show', '-s', '--format=%ct', head)
+  if (!/^\d+$/.test(epoch)) throw new Error('Invalid source commit timestamp')
+  const stamp = new Date(Number(epoch) * 1000).toISOString()
+  context.on('siteMapped', ({ siteCatalog }) => {
+    if (git('rev-parse', '--verify', 'HEAD') !== head) throw new Error('Source HEAD changed during Antora generation')
     for (const file of siteCatalog.getFiles()) {
       if (!/^sitemap(?:-[^/]+)?\.xml$/.test(file.out?.path || '')) continue
       file.contents = Buffer.from(String(file.contents).replace(/<lastmod>[^<]*<\/lastmod>/g, '<lastmod>' + stamp + '</lastmod>'))
