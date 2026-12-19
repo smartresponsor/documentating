@@ -30,7 +30,7 @@ print_menu() {
   printf '%s\n' ' 4 Schema     |'
   printf '%s\n' ' 5 Patch(zip) |'
   printf '%s\n' ' 6 Test       |'
-  printf '%s\n' ' 7 Docker     |  d) Dot'
+  printf '%s\n' '              |  d) Dot'
   printf '%s\n' ' 8 Migration  |  g) Git'
   printf '%s\n' ' 9 Composer   |  c) Cache'
   printf '%s\n' ' 0 Exit       |  l) Log'
