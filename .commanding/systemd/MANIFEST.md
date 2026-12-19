@@ -2,7 +2,7 @@
 
 Intent
 - Bare-metal / VM deployment method without Kubernetes.
-- Services are managed by systemd (units/timers), optionally using Docker as a runtime, but NOT required.
+- Services are managed by systemd (units/timers) directly on the host.
 
 What belongs here
 - *.service and *.timer unit files

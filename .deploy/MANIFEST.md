@@ -10,7 +10,6 @@ Rules
 - No runtime data, no secrets, no large binaries in this tree.
 
 Folders
-- deploy/docker      : Docker Compose based local/dev deployment (and lightweight staging).
 - deploy/helm        : Kubernetes/Helm deployment method (cluster environments).
 - deploy/systemd     : Bare-metal / VM deployment method using systemd units.
 - deploy/cloudflare  : Cloudflare deployment method (Workers/Pages/Wrangler).

@@ -34,7 +34,6 @@ resolve_script() {
     4) printf '%s' "$COMMANDING_SH_DIR/schema.sh" ;;
     5) printf '%s' "$COMMANDING_DIR/patch_zipper.sh" ;;
     6) printf '%s' "$COMMANDING_SH_DIR/test.sh" ;;
-    7) printf '%s' "$COMMANDING_SH_DIR/docker.sh" ;;
     8) printf '%s' "$COMMANDING_SH_DIR/migration.sh" ;;
     9) printf '%s' "$COMMANDING_SH_DIR/composer.sh" ;;
 
