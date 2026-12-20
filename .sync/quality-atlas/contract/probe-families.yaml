@@ -9,7 +9,7 @@ families:
     description: Detect entity leakage, weak boundary descriptors, and incomplete feature-vertical structure.
   - id: runtime_surface
     title: Runtime & Application Surface
-    description: Detect runtime, Docker, deploy, health, and surface wiring presence.
+    description: Detect native runtime, systemd units, deploy, health, and surface wiring presence. Container artifacts are not required.
   - id: qa_behavior
     title: QA & Behavioral Assurance
     description: Detect unit/integration/E2E test surfaces, fixtures, and browser automation coverage.
