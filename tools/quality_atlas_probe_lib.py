@@ -309,11 +309,8 @@ def collect_repo_probes(repo_dir: Path, component: dict[str, Any]) -> dict[str, 
     # Runtime surface
     runtime_findings: list[dict[str, Any]] = []
     runtime_evidence: list[str] = []
-    docker_paths = [rel(path, repo_dir) for path in repo_dir.rglob('*') if path.name in {'Dockerfile', 'docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml'}]
-    if not docker_paths:
-        runtime_findings.append(finding('warn', 'docker_surface_missing', 'No Docker or compose files were detected.'))
-    else:
-        runtime_evidence.extend(docker_paths[:5])
+    native_units = sorted(rel(path, repo_dir) for path in iter_files(repo_dir, {'.service', '.timer', '.socket'}) if 'systemd' in path.relative_to(repo_dir).parts)
+    runtime_evidence.extend(native_units[:5])
     health_hits = [rel(path, repo_dir) for path in text_files if re.search(r'\b(health|readiness|liveness|ready)\b', read_text(path), re.I)]
     if not health_hits:
         runtime_findings.append(finding('info', 'health_surface_not_found', 'No obvious health/readiness markers were detected.'))
@@ -381,7 +378,7 @@ def collect_repo_probes(repo_dir: Path, component: dict[str, Any]) -> dict[str, 
         delivery_findings.append(finding('info', 'observability_markers_missing', 'No Prometheus/Grafana markers were detected.'))
     else:
         delivery_evidence.extend(prom_hits[:5])
-    deploy_hits = [rel(path, repo_dir) for path in text_files if re.search(r'kubernetes|helm|docker|compose|deployment', read_text(path), re.I)]
+    deploy_hits = [rel(path, repo_dir) for path in text_files if re.search(r'kubernetes|helm|systemd|deployment', read_text(path), re.I)]
     if not deploy_hits:
         delivery_findings.append(finding('warn', 'deploy_markers_sparse', 'Deploy or packaging markers appear sparse.'))
     else:

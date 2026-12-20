@@ -26,8 +26,8 @@ meaningful_path_prefixes:
   - .github/workflows/
   - composer.json
   - package.json
-  - Dockerfile
-  - docker/
+  - .deploy/systemd/
+  - systemd/
   - .deploy/
   - .canonization/
   - .cleanup/
