@@ -28,7 +28,7 @@ FORBIDDEN_COMPONENT_MARKERS = ('TODO', 'FIXME', 'PLACEHOLDER', '**stub**')
 FORBIDDEN_RUNTIME_PATHS = ('src/Controller', 'config/routes.yaml', 'config/routes')
 ANTORA_SOURCE = Path('.antora-src')
 LOCAL_IMAGE_DIR = Path('.antora-src/modules/ROOT/assets/images')
-IMAGE_MACRO = re.compile(r'(?:image::|image:)([^\s\[]+)')
+IMAGE_MACRO = re.compile(r'(?:image::|image:)([^\s\[]+)\[')
 
 
 def fail(message: str) -> None:
@@ -36,10 +36,25 @@ def fail(message: str) -> None:
     raise SystemExit(1)
 
 
+def image_stays_inside(image_dir: Path, target: str) -> bool:
+    """True only when a relative target resolves to a file inside image_dir."""
+    raw = Path(target)
+    if raw.is_absolute():
+        return False
+    root = image_dir.resolve()
+    try:
+        resolved = (image_dir / target).resolve()
+        resolved.relative_to(root)
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return resolved.is_file()
+
+
 def missing_local_images(source_root: Path, image_dir: Path) -> list[str]:
-    """Return local image macros whose file is absent under image_dir.
+    """Return bracketed local image macros that are absent or outside image_dir.
 
     Remote targets and unresolved attributes stay outside this check.
+    Plain image: text without macro brackets is not a target.
     Navigation xrefs are not inspected here.
     """
     missing: list[str] = []
@@ -53,7 +68,7 @@ def missing_local_images(source_root: Path, image_dir: Path) -> list[str]:
             if not target or '://' in target or target.startswith('{') or target in seen:
                 continue
             seen.add(target)
-            if not (image_dir / target).is_file():
+            if not image_stays_inside(image_dir, target):
                 missing.append(target)
     return missing
 
