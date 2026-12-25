@@ -4,6 +4,7 @@ from __future__ import annotations
 """Verify the release-critical Documentating repository contract."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -25,11 +26,36 @@ REQUIRED_FILES = (
 )
 FORBIDDEN_COMPONENT_MARKERS = ('TODO', 'FIXME', 'PLACEHOLDER', '**stub**')
 FORBIDDEN_RUNTIME_PATHS = ('src/Controller', 'config/routes.yaml', 'config/routes')
+ANTORA_SOURCE = Path('.antora-src')
+LOCAL_IMAGE_DIR = Path('.antora-src/modules/ROOT/assets/images')
+IMAGE_MACRO = re.compile(r'(?:image::|image:)([^\s\[]+)')
 
 
 def fail(message: str) -> None:
     print(f'[documentating-contract] ERROR: {message}', file=sys.stderr)
     raise SystemExit(1)
+
+
+def missing_local_images(source_root: Path, image_dir: Path) -> list[str]:
+    """Return local image macros whose file is absent under image_dir.
+
+    Remote targets and unresolved attributes stay outside this check.
+    Navigation xrefs are not inspected here.
+    """
+    missing: list[str] = []
+    seen: set[str] = set()
+    if not source_root.is_dir():
+        return missing
+    for adoc in sorted(source_root.rglob('*.adoc')):
+        text = adoc.read_text(encoding='utf-8')
+        for match in IMAGE_MACRO.finditer(text):
+            target = match.group(1).split('#', 1)[0].strip()
+            if not target or '://' in target or target.startswith('{') or target in seen:
+                continue
+            seen.add(target)
+            if not (image_dir / target).is_file():
+                missing.append(target)
+    return missing
 
 
 def main() -> None:
@@ -75,6 +101,10 @@ def main() -> None:
     for relative_path in FORBIDDEN_RUNTIME_PATHS:
         if (ROOT / relative_path).exists():
             fail(f'foreign runtime ownership detected: {relative_path}')
+
+    missing_images = missing_local_images(ROOT / ANTORA_SOURCE, ROOT / LOCAL_IMAGE_DIR)
+    if missing_images:
+        fail('local image targets missing files: ' + ', '.join(missing_images))
 
     print('[documentating-contract] OK')
 
