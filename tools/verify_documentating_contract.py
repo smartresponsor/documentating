@@ -29,6 +29,9 @@ FORBIDDEN_RUNTIME_PATHS = ('src/Controller', 'config/routes.yaml', 'config/route
 NAV_PATH = Path('.antora-src/modules/ROOT/nav.adoc')
 PAGES_DIR = Path('.antora-src/modules/ROOT/pages')
 NAV_XREF = re.compile(r'xref:([^\[\s]+)')
+ANTORA_SOURCE = Path('.antora-src')
+LOCAL_IMAGE_DIR = Path('.antora-src/modules/ROOT/assets/images')
+IMAGE_MACRO = re.compile(r'(?:image::|image:)([^\s\[]+)\[')
 
 
 def fail(message: str) -> None:
@@ -50,6 +53,43 @@ def missing_nav_targets(nav_text: str, pages_dir: Path) -> list[str]:
         seen.add(target)
         if not (pages_dir / target).is_file():
             missing.append(target)
+    return missing
+
+
+def image_stays_inside(image_dir: Path, target: str) -> bool:
+    """True only when a relative target resolves to a file inside image_dir."""
+    raw = Path(target)
+    if raw.is_absolute():
+        return False
+    root = image_dir.resolve()
+    try:
+        resolved = (image_dir / target).resolve()
+        resolved.relative_to(root)
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return resolved.is_file()
+
+
+def missing_local_images(source_root: Path, image_dir: Path) -> list[str]:
+    """Return bracketed local image macros that are absent or outside image_dir.
+
+    Remote targets and unresolved attributes stay outside this check.
+    Plain image: text without macro brackets is not a target.
+    Navigation xrefs are not inspected here.
+    """
+    missing: list[str] = []
+    seen: set[str] = set()
+    if not source_root.is_dir():
+        return missing
+    for adoc in sorted(source_root.rglob('*.adoc')):
+        text = adoc.read_text(encoding='utf-8')
+        for match in IMAGE_MACRO.finditer(text):
+            target = match.group(1).split('#', 1)[0].strip()
+            if not target or '://' in target or target.startswith('{') or target in seen:
+                continue
+            seen.add(target)
+            if not image_stays_inside(image_dir, target):
+                missing.append(target)
     return missing
 
 
@@ -103,6 +143,10 @@ def main() -> None:
     missing_nav = missing_nav_targets(nav_file.read_text(encoding='utf-8'), ROOT / PAGES_DIR)
     if missing_nav:
         fail('navigation xref targets missing pages: ' + ', '.join(missing_nav))
+
+    missing_images = missing_local_images(ROOT / ANTORA_SOURCE, ROOT / LOCAL_IMAGE_DIR)
+    if missing_images:
+        fail('local image targets missing files: ' + ', '.join(missing_images))
 
     print('[documentating-contract] OK')
 

@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "verify:content": "node tools/run_python.mjs tools/verify_documentating_contract.py",
-    "test": "npm run verify:content && node tools/run_python.mjs tools/test_nav_xref_guard.py",
+    "test": "npm run verify:content && node tools/run_python.mjs tools/test_nav_xref_guard.py && node tools/run_python.mjs tools/test_local_asset_guard.py",
     "build:content": "node tools/run_python.mjs tools/build_antora_site.py",
     "build": "npm run verify:content && npm run build:content && node tools/run_antora.mjs"
   },
