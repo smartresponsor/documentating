@@ -4,6 +4,7 @@ from __future__ import annotations
 """Verify the release-critical Documentating repository contract."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -25,11 +26,71 @@ REQUIRED_FILES = (
 )
 FORBIDDEN_COMPONENT_MARKERS = ('TODO', 'FIXME', 'PLACEHOLDER', '**stub**')
 FORBIDDEN_RUNTIME_PATHS = ('src/Controller', 'config/routes.yaml', 'config/routes')
+NAV_PATH = Path('.antora-src/modules/ROOT/nav.adoc')
+PAGES_DIR = Path('.antora-src/modules/ROOT/pages')
+NAV_XREF = re.compile(r'xref:([^\[\s]+)')
+ANTORA_SOURCE = Path('.antora-src')
+LOCAL_IMAGE_DIR = Path('.antora-src/modules/ROOT/assets/images')
+IMAGE_MACRO = re.compile(r'(?:image::|image:)([^\s\[]+)\[')
 
 
 def fail(message: str) -> None:
     print(f'[documentating-contract] ERROR: {message}', file=sys.stderr)
     raise SystemExit(1)
+
+
+def missing_nav_targets(nav_text: str, pages_dir: Path) -> list[str]:
+    """Return relative ROOT nav xrefs whose page file is absent.
+
+    Component-qualified targets (those containing ':') stay outside this check.
+    """
+    missing: list[str] = []
+    seen: set[str] = set()
+    for match in NAV_XREF.finditer(nav_text):
+        target = match.group(1).split('#', 1)[0]
+        if not target or ':' in target or target in seen:
+            continue
+        seen.add(target)
+        if not (pages_dir / target).is_file():
+            missing.append(target)
+    return missing
+
+
+def image_stays_inside(image_dir: Path, target: str) -> bool:
+    """True only when a relative target resolves to a file inside image_dir."""
+    raw = Path(target)
+    if raw.is_absolute():
+        return False
+    root = image_dir.resolve()
+    try:
+        resolved = (image_dir / target).resolve()
+        resolved.relative_to(root)
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return resolved.is_file()
+
+
+def missing_local_images(source_root: Path, image_dir: Path) -> list[str]:
+    """Return bracketed local image macros that are absent or outside image_dir.
+
+    Remote targets and unresolved attributes stay outside this check.
+    Plain image: text without macro brackets is not a target.
+    Navigation xrefs are not inspected here.
+    """
+    missing: list[str] = []
+    seen: set[str] = set()
+    if not source_root.is_dir():
+        return missing
+    for adoc in sorted(source_root.rglob('*.adoc')):
+        text = adoc.read_text(encoding='utf-8')
+        for match in IMAGE_MACRO.finditer(text):
+            target = match.group(1).split('#', 1)[0].strip()
+            if not target or '://' in target or target.startswith('{') or target in seen:
+                continue
+            seen.add(target)
+            if not image_stays_inside(image_dir, target):
+                missing.append(target)
+    return missing
 
 
 def main() -> None:
@@ -75,6 +136,17 @@ def main() -> None:
     for relative_path in FORBIDDEN_RUNTIME_PATHS:
         if (ROOT / relative_path).exists():
             fail(f'foreign runtime ownership detected: {relative_path}')
+
+    nav_file = ROOT / NAV_PATH
+    if not nav_file.is_file():
+        fail(f'missing navigation file: {NAV_PATH.as_posix()}')
+    missing_nav = missing_nav_targets(nav_file.read_text(encoding='utf-8'), ROOT / PAGES_DIR)
+    if missing_nav:
+        fail('navigation xref targets missing pages: ' + ', '.join(missing_nav))
+
+    missing_images = missing_local_images(ROOT / ANTORA_SOURCE, ROOT / LOCAL_IMAGE_DIR)
+    if missing_images:
+        fail('local image targets missing files: ' + ', '.join(missing_images))
 
     print('[documentating-contract] OK')
 
