@@ -93,6 +93,18 @@ The economic question is not the price of a processor alone. It is the cost of a
 
 The next stage will investigate server execution using the https://github.com/smartresponsor/computing/tree/dde26b10df88a5c5d74ab48003b91b34829ac67e/qualification/e22-portable-benchmark[E22 portable benchmark protocol]. Independent concurrent sequences must be distinguished from token batching. The goal is to measure useful throughput, response latency and memory at comparable quality, and energy only where metering permits. Server capacity, multi-agent scaling and economic advantage remain open questions.
 
+=== Next research cycle: from dedicated nodes to shared CPU servers
+
+Two deployment models motivate the next cycle. In a scale-out homelab, one inexpensive mini-PC can host one local agent with its own processor and memory. Prepared, quality-qualified low-bit weights, including native ternary models, may make such nodes practical. Adding nodes can provide independent memory bandwidth and fault isolation, but duplicates hardware, model storage and idle power. This is a prospective architecture, not a demonstrated mini-PC cluster.
+
+In a scale-up server, a dual-socket Dell PowerEdge R730 provides a platform for investigating whether one agent benefits from a whole socket, several physical cores, or both sockets, and whether several agents can share a socket economically. Candidate comparisons include one, two, four and larger core groups where supported, physical cores versus SMT threads, socket-local versus cross-socket placement, and independent concurrent sequences with controlled CPU affinity and NUMA memory placement. Reserve resources for the operating system and orchestration. Compare shared read-only weights where supported against separate model instances, accounting for per-sequence KV cache and other runtime state.
+
+The central question is where marginal throughput flattens or per-agent latency worsens as workloads compete for memory channels, caches, execution resources and inter-socket bandwidth. Measure single-stream prefill and decode separately from aggregate throughput, time to first token, per-stream latency, memory footprint and, where instrumentation permits, memory traffic and energy. Token batching alone is not evidence of independent agent concurrency. Model inference capacity is not equivalent to complete agent task capacity; representative task success and completion time require additional validation.
+
+The economic comparison should use acquisition and amortization costs, RAM, idle and loaded electricity, cooling and maintenance, divided by useful capacity at a specified quality and latency target. A cluster of inexpensive nodes may be attractive for incremental expansion; a shared server may be attractive for consolidation. Neither is presumed cheaper. A direct economic comparison requires actual mini-PC measurements and comparable workloads, beyond the initial R730 qualification.
+
+These are research directions, not a commitment to an exhaustive sweep in the initial bounded E22 campaign. The precise test matrix depends on verified server topology, supported concurrency, available instrumentation and separately registered experimental limits. No R730 scaling, energy or cost advantage has yet been measured.
+
 The consumer-facing proposition is therefore deliberately simple: start with the hardware you have, and upgrade when the workload demonstrates a need.
 
 == Research evidence
