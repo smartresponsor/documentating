@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Beyond Bit Width: Recovering Model Quality Under a Restricted Adaptation Budget :: Smart Responsor</title>
+    <link rel="canonical" href="https://docs.smartresponsor.com/article/computing-beyond-bit-width-part-two/">
+    <meta name="description" content="Computing research note, Part II. Matched three-, five- and sixteen-level weight representations, restricted CPU adaptation, common FP16 metadata and matrix-level allocation.">
+    <meta name="generator" content="Antora 3.1.12">
+<link rel="stylesheet" href="../../_/css/site.css">
+<link rel="stylesheet" href="../../_/css/owner-overrides.css">
+<meta name="description" content="Public documentation portal for Smart Responsor.">
+<meta property="og:description" content="Public documentation portal for Smart Responsor.">
+<meta name="twitter:description" content="Public documentation portal for Smart Responsor.">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+<link rel="canonical" href="https://docs.smartresponsor.com/article/computing-beyond-bit-width-part-two/">
+<meta property="og:url" content="https://docs.smartresponsor.com/article/computing-beyond-bit-width-part-two/">
+<meta property="og:site_name" content="Smart Responsor">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Beyond Bit Width: Recovering Model Quality Under a Restricted Adaptation Budget">
+<meta name="twitter:title" content="Beyond Bit Width: Recovering Model Quality Under a Restricted Adaptation Budget">
+<meta property="og:image" content="https://docs.smartresponsor.com/_/img/docs-social-card.svg">
+<meta property="og:image:type" content="image/svg+xml">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://docs.smartresponsor.com/_/img/docs-social-card.svg">
+<meta name="theme-color" content="#1d4ed8">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "Smart Responsor Documentation",
+  "url": "https://docs.smartresponsor.com",
+  "publisher": {
+    "@type": "Organization",
+    "name": "Marketing America Corp"
+  },
+  "author": {
+    "@type": "Person",
+    "name": "Oleksandr Tishchenko"
+  }
+}
+</script>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(', '\\)'], ['$', '$']],
+    displayMath: [['\\[', '\\]'], ['$$', '$$']]
+  },
+  svg: {
+    fontCache: 'global'
+  },
+  startup: {
+    ready: () => {
+      document.querySelectorAll('.stemblock .content').forEach((element) => {
+        let source = element.textContent.trim();
+        if (source.startsWith('\\$') && source.endsWith('\\$')) {
+          source = source.slice(2, -2).trim();
+        } else if (source.startsWith('$') && source.endsWith('$')) {
+          source = source.slice(1, -1).trim();
+        }
+        element.textContent = `\\[${source}\\]`;
+      });
+      MathJax.startup.defaultReady();
+    }
+  }
+};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  </head>
+  <body class="article">
+<script id="site-script" src="../../_/js/site.js" data-ui-root-path="../../_" defer></script>
+<header class="header">
+  <nav class="navbar">
+    <div class="navbar-brand owner-navbar-brand">
+      <a class="navbar-item owner-brand" href="https://docs.smartresponsor.com" aria-label="Marketing America Corp documentation home">
+        <img class="owner-brand__logo" src="../../_/img/marketing-america-corp-mark.svg" alt="Marketing America Corp">
+        <span class="owner-brand__wordmark" aria-hidden="true">
+          <strong>Marketing America Corp</strong>
+          <small>Documentation</small>
+        </span>
+      </a>
+      <div class="navbar-item search hide-for-print">
+        <div id="search-field" class="field">
+          <input id="search-input" type="text" placeholder="Search the docs" aria-label="Search the docs">
+        </div>
+      </div>
+      <button class="navbar-burger" aria-controls="topbar-nav" aria-expanded="false" aria-label="Toggle main menu">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </div>
+    <div id="topbar-nav" class="navbar-menu owner-top-nav">
+      <div class="navbar-end owner-top-nav__links">
+        <a class="navbar-item" href="../../article/">Articles</a>
+        <a class="navbar-item" href="../../component/">Components</a>
+        <a class="navbar-item" href="../../quality-atlas/">Quality Atlas</a>
+        <a class="navbar-item" href="../../about/">About</a>
+        <a class="navbar-item" href="../../owner/">Owner</a>
+        <a class="navbar-item" href="../../support/">Support</a>
+        <a class="navbar-item" href="../../contact/">Contact</a>
+      </div>
+    </div>
+  </nav>
+</header>
+<div class="body">
+<div class="nav-container" data-component="ROOT" data-version="">
+  <aside class="nav">
+    <div class="panels">
+<div class="nav-panel-menu is-active" data-panel="menu">
+  <nav class="nav-menu">
+    <button class="nav-menu-toggle" aria-label="Toggle expand/collapse all" style="display: none"></button>
+    <h3 class="title"><a href="../../">Smart Responsor</a></h3>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="0">
+<ul class="nav-list">
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../../">Home</a>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../">Articles</a>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../../manifest/">Manifests</a>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../../principle/">Principles</a>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../../glossary/">Glossary</a>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../../component/">Components</a>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <a class="nav-link" href="../../quality-atlas/">Quality Atlas</a>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../../quality-atlas/schedule/">Schedule</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../../quality-atlas/internal/">Internal</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../../quality-atlas/portfolio/">Portfolio</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../../quality-atlas/overview/">Overview</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../../quality-atlas/quality-baseline/">Quality Baseline</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../../quality-atlas/principles/">Principles</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../../quality-atlas/architectural-dimensions/">Architectural Dimensions</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../../quality-atlas/readiness-model/">Readiness Model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../../quality-atlas/evaluation/">Evaluation</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../../quality-atlas/glossary/">Glossary</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../../quality-atlas/explorer/">Explorer</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </li>
+</ul>
+  </nav>
+</div>
+<div class="nav-panel-explore" data-panel="explore">
+  <div class="context">
+    <span class="title">Smart Responsor</span>
+    <span class="version"></span>
+  </div>
+  <ul class="components">
+    <li class="component is-current">
+      <div class="title"><a href="../../">Smart Responsor</a></div>
+    </li>
+  </ul>
+</div>
+    </div>
+  </aside>
+</div>
+<main class="article">
+<div class="toolbar" role="navigation" aria-label="Page tools">
+<button class="nav-toggle" aria-label="Toggle navigation menu"></button>
+  <a href="../../" class="home-link"></a>
+<nav class="breadcrumbs" aria-label="breadcrumbs">
+  <ul>
+    <li><a href="../../"></a></li>
+    <li><a href="./">Beyond Bit Width: Recovering Model Quality Under a Restricted Adaptation Budget</a></li>
+    <li><span>Beyond Bit Width: Recovering Model Quality Under a Restricted Adaptation Budget</span></li>
+  </ul>
+</nav>
+</div>
+  <div class="content">
+<aside class="toc sidebar" data-title="Contents" data-levels="2">
+  <div class="toc-menu"></div>
+</aside>
+<article class="doc">
+<h1 class="page">Beyond Bit Width: Recovering Model Quality Under a Restricted Adaptation Budget</h1>
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p><em>Source asciidoc: `docs/article/2026-12-28-computing-beyond-bit-width-part-two.adoc`</em></p>
+</div>
+<div class="paragraph">
+<p><em>Research note, Part II of a continuing series. Evidence cutoff: 28 December 2026 UTC. A single-model, restricted-budget study with provisional conclusions.</em></p>
+</div>
+<div class="paragraph">
+<p>Evidence snapshot: <a href="https://github.com/smartresponsor/computing/tree/45d250731416814c05b8ccdefc909da1dc6f315a">Computing, 45d2507</a>. The linked reports and receipts document the experiments; independent reproduction is still outstanding. Editorial drafting and evidence cross-checking were AI-assisted.</p>
+</div>
+<div class="paragraph">
+<p><a href="../computing-beyond-bit-width-part-one/" class="xref page">Part I: When fewer weight states do not make inference faster</a></p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_1_abstract"><a class="anchor" href="#_1_abstract"></a>1. Abstract</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Can a fixed five-level scalar weight alphabet offer a useful quality/storage compromise when an existing language model is adapted with a small, matched CPU training budget? We examine the same SmolLM2-135M base model, quantizing 106,168,320 weights in 210 linear matrices while leaving other tensors unchanged. Naive ternary and pentary conversion severely damages prediction quality. Activation-aware calibration and gradient adaptation recover part of the loss, but a matched sixteen-level control remains markedly stronger. On previously unused TinyStories validation examples, code-changing QAT yields perplexity of 32.873 for pentary versus 9.072 for INT4. Whole-block mixed precision improves a matched projected storage budget over uniform allocation, but fails the predeclared near-INT4 screen. With compact FP16 metadata and individual-matrix allocation, a subsequent 18-matrix assignment passes that screen on a new LAMBADA document subset, with a 3.02% perplexity increase and a 0.489% projected tensor-byte saving. Lossless dense packing increases that saving to 0.636% without changing codes or scales. These are bounded results under explicit quality tolerances, not equal-quality deployment or commercial superiority over optimized INT4.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_2_experimental_question_and_controls"><a class="anchor" href="#_2_experimental_question_and_controls"></a>2. Experimental question and controls</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Native low-bit training and conversion of a model trained in higher precision are different problems. In our study we use an existing pretrained base model rather than training a new language model from initialization. This choice limits the claim to a retrofit under a restricted adaptation budget.</p>
+</div>
+<div class="paragraph">
+<p>The common parent is the pinned <a href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M/tree/93efa2f097d58c2a74874c7e644dbc9b0cee75a2">SmolLM2-135M base checkpoint</a>. Each arm shares the tokenizer, eligible tensors, groups of 64 weights, unchanged tensors, and evaluation examples within each experiment. All model-quality screens use dense FP32 execution of dequantized weights, not a native low-bit inference engine. This isolates the numerical/model-quality question from the performance of the execution engine.</p>
+</div>
+<div class="paragraph">
+<p>We progress from unweighted post-training conversion, to activation-aware calibration, to training of fixed-code scales, to code-changing QAT, and finally the allocation of different precisions within one model. For model evaluation, we report teacher-forced next-token perplexity and top-1 token accuracy. Neither metric is a direct measurement of assistant response quality. Comparisons are restricted to the same evaluation examples: scores measured on WikiText, TinyStories and LAMBADA must not be interpreted as a single learning curve.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_3_what_calibration_and_adaptation_recover"><a class="anchor" href="#_3_what_calibration_and_adaptation_recover"></a>3. What calibration and adaptation recover</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The first naive conversion on 4,080 WikiText-2 test positions gives perplexity of 26.7025 for the original model, 9,024,083 for ternary and 32,669 for pentary. Five levels preserve more quality than three in this particular conversion, but neither is viable.</p>
+</div>
+<div class="paragraph">
+<p>A separate activation-aware calibration experiment compares all three alphabets on 2,040 new WikiText-2 validation positions. With 1,024 train-split teacher activation tokens per eligible matrix and no gradient training, the calibrated pentary arm reaches perplexity 241.725, compared with 31.774 for the plain signed INT4 arm. The relatively dramatic recovery in pentary is not sufficient to establish quality equivalence.</p>
+</div>
+<div class="paragraph">
+<p>A fixed-code distillation experiment then adapts scales alone using 16 AdamW steps and 1,024 teacher targets per arm. On fresh WikiText test windows, pentary perplexity falls from 359.857 to 160.083. The same schedule worsens INT4 from 33.411 to 61.585. This is a methodological warning: equal training schedules do not necessarily produce equally strong controls. The stronger calibrated INT4 remains an essential comparator rather than using a degraded INT4 checkpoint to exaggerate the improvement.</p>
+</div>
+<div class="paragraph">
+<p>The next experiment allows the integer codes to change using low-rank trainable factors and scale multipliers with a straight-through estimator (STE). A first implementation exceeds the registered resource limit at 4,758,724 KiB peak RSS and stops without a completed model. A recomputing implementation passes offline checks but encounters a transport timeout without a final model result. A third implementation partitions the same predetermined training trajectory into checkpoints that preserve trainable parameters and optimizer state; it completes all 18 segments (72 optimizer steps across three arms), with no extra training steps, no residual adapters and no changes to the predefined training budget. Total changed codes across the arms: 2,224,840. Peak per-process RSS across the arms: 1,702,844 KiB. This is a training-resource observation, not a measurement of model-serving residency.</p>
+</div>
+<div class="paragraph">
+<p>Twenty-four steps and 1,536 training target positions per alphabet use separate WikiText-2 train chunks. For final evaluation, all arms are frozen and tested on 2,040 TinyStories validation positions not previously scored in the experiment; upstream pretraining overlap is unknown.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 20%;">
+<col style="width: 20%;">
+<col style="width: 20%;">
+<col style="width: 20%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Configuration</th>
+<th class="tableblock halign-left valign-top">Initial PPL</th>
+<th class="tableblock halign-left valign-top">Code-QAT PPL</th>
+<th class="tableblock halign-left valign-top">Code-QAT top-1</th>
+<th class="tableblock halign-left valign-top">Projected FP64-scale tensor MB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Original BF16 weights / FP32 evaluation</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">7.787</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">—</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">50.00% (reference)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">269.030</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ternary</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">15,519,009</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">380.234</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">15.29%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">91.530</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Pentary</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">65.862</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">32.873</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">30.74%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">106.460</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">INT4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">9.648</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">9.072</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">47.84%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">123.049</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The five-level QAT arm roughly halves its own initial perplexity (paired descriptive 95% ratio interval 0.442–0.559). Nonetheless it has 3.62 times the perplexity of the best tested INT4 arm and a 17.11 percentage-point top-1 deficit. Its projected tensor size is 13.48% smaller, but not at equivalent quality. The result does not establish that ternary or pentary cannot succeed with a better training algorithm or greater resources.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_4_sensitivity_based_allocation_at_a_fixed_budget"><a class="anchor" href="#_4_sensitivity_based_allocation_at_a_fixed_budget"></a>4. Sensitivity-based allocation at a fixed budget</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>If replacing every weight with a lower-cardinality representation causes excessive quality loss, a more relevant question is where that representation can be used with the smallest marginal degradation. We evaluate the effects of replacing each of 30 complete transformer blocks with the pentary QAT counterpart while other blocks remain INT4. We use separate WikiText train windows for the sensitivity ranking, freeze selection before holdout results, and test on 64 new LAMBADA English narratives with 5,173 scored positions. No additional training is performed.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 33.3333%;">
+<col style="width: 33.3334%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Precision assignment (FP64 scales)</th>
+<th class="tableblock halign-left valign-top">Projected tensor MB</th>
+<th class="tableblock halign-left valign-top">PPL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">QAT INT4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">123.049</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">33.490</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ranked 3 pentary blocks</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">121.390</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">35.816</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ranked 8</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">118.625</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">39.733</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ranked 15</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">114.754</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">47.239</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Uniform 15 (same budget)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">114.754</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">54.815</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Worst-ranked 15 (same budget)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">114.754</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">62.038</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ranked 22</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">110.883</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">57.567</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">All pentary</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">106.460</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">92.940</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>At an identical projected 114.754 MB, the ranked selection reduces perplexity by 13.82% relative to uniform selection (paired descriptive ratio interval 0.833–0.892) and 23.86% relative to the worst-ranked selection. This is a useful cross-corpus allocation result. But the closest candidate to full INT4, ranked three, saves only 1.35% of projected bytes and increases perplexity by 6.94%. None of the tested mixed arms passes the preregistered near-INT4 criterion: upper 95% perplexity ratio no greater than 1.05 and lower top-1 difference no less than -0.01 (one percentage point).</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_5_physical_scale_metadata_changes_the_comparison"><a class="anchor" href="#_5_physical_scale_metadata_changes_the_comparison"></a>5. Physical scale metadata changes the comparison</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The original scale format was held identical for every representation, which is useful for a controlled comparison but is not representative of the most compact practical INT4 metadata. A subsequent preregistered experiment freezes all QAT integer codes and replaces FP64 scales with IEEE binary16 scales. For each of the three pure alphabets, code and scale streams were physically serialized and verified by matrix offsets and hashes. A selection-grid assertion failure occurred before any model forward pass; the deterministic disjoint-index rule was amended before outcomes and the failure retained.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 33.3333%;">
+<col style="width: 33.3334%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Representation</th>
+<th class="tableblock halign-left valign-top">Physically written code + FP16 scale bytes</th>
+<th class="tableblock halign-left valign-top">Projected tensor bytes (including unchanged tensors)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ternary</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">24,883,200</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">81,576,576</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Pentary</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">39,813,120</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">96,506,496</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">INT4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">56,401,920</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">113,095,296</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>Reducing the scale from eight to two bytes for 1,658,880 groups saves exactly 9,953,280 bytes in each arm; that saving is common to all formats. This does not measure complete model serialization or runtime memory.</p>
+</div>
+<div class="paragraph">
+<p>On 64 previously unscored LAMBADA documents (5,295 next-token positions; distinct from the earlier selected documents but not a different dataset), each of five tested configurations passes the preregistered paired FP16/FP64 noninferiority screen. The worst upper 95% PPL ratio is 1.000458, in the pentary arm. The result is bounded to this screen and these positive finite scales.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">FP16 scale configuration</th>
+<th class="tableblock halign-left valign-top">Projected tensor MB</th>
+<th class="tableblock halign-left valign-top">PPL</th>
+<th class="tableblock halign-left valign-top">Token top-1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">INT4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">113.095</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">34.6474</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">34.2398%</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ranked 3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">111.436</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">36.9739</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">33.7299%</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ranked 15</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">104.801</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">49.5349</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">29.6506%</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Pentary</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">96.506</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">101.4217</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">23.0217%</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ternary</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">81.577</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">825.0977</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">11.7469%</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The closest mixed arm still fails the near-INT4 comparison: 1.47% smaller projected tensor payload with 6.71% higher PPL (paired descriptive 95% increase 5.35–8.16%). Pure pentary saves 14.67% but has 2.927 times INT4 perplexity. Compact metadata should therefore replace the original FP64 metadata as the common experimental baseline, not be credited as a special advantage of the five-level representation.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_6_from_transformer_blocks_to_individual_matrices"><a class="anchor" href="#_6_from_transformer_blocks_to_individual_matrices"></a>6. From transformer blocks to individual matrices</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>After establishing common FP16 metadata, we preregistered a separate experiment to test finer-grained mixed precision. Every one of the 210 eligible matrices was switched individually from the frozen INT4 representation to the corresponding pentary representation. Each substitution used the verified physical code and scale streams and was restored afterward. Sensitivities were estimated on four disjoint WikiText-2 train-only windows with 508 scored next-token positions. Seven restored INT4 baseline checks agreed bit-for-bit.</p>
+</div>
+<div class="paragraph">
+<p>The selection minimized an additive single-matrix delta-NLL proxy under an exact integer-byte budget using dynamic programming. The proxy is not a model of interactions; all chosen combinations were separately evaluated. Eight assignments, including the original model, INT4 and two identical-byte whole-block controls, were frozen before any final holdout metrics. An independent receipt verifier reproduced the four dynamic-programming selections with another recurrence.</p>
+</div>
+<div class="paragraph">
+<p>The fixed final holdout used 128 LAMBADA English documents (10,384 scored next-token positions), distinct from both earlier 64-document subsets. All scores are dense FP32 dequantized evaluations under the same examples; no native low-bit inference, training or GPU activity is implied. The separate subset is not a different corpus, and upstream pretraining overlap is unknown.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 16.6666%;">
+<col style="width: 16.6666%;">
+<col style="width: 16.6666%;">
+<col style="width: 16.6666%;">
+<col style="width: 16.6666%;">
+<col style="width: 16.667%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">FP16-scale configuration</th>
+<th class="tableblock halign-left valign-top">Pentary matrices</th>
+<th class="tableblock halign-left valign-top">Projected tensor MB</th>
+<th class="tableblock halign-left valign-top">PPL</th>
+<th class="tableblock halign-left valign-top">Token top-1</th>
+<th class="tableblock halign-left valign-top">Near INT4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Original BF16 / FP32 execution</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">—</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">269.030</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">25.5048</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">37.3555%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Reference</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">INT4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">113.095</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">30.6398</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">35.0443%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Control</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Matrix32</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">18</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">112.542</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">31.5666</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">34.6976%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">PASS</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Matrix96</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">33</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">111.436</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">33.0219</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">34.0716%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">FAIL</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Block96</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">21</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">111.436</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">32.9581</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">34.0235%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">FAIL</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Matrix240</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">63</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">108.948</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">36.6561</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">33.0701%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">FAIL</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Matrix480</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">104</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">104.801</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">43.6087</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">30.9900%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">FAIL</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Block480</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">105</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">104.801</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">44.1706</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">30.2099%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">FAIL</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The smallest budget chooses 18 attention projection matrices: six V, five K, four Q and three O; no MLP matrix is chosen. This is a selection under a small tuning sample, not evidence of intrinsic robustness of all attention matrices.</p>
+</div>
+<div class="paragraph">
+<p>This is the first preregistered near-INT4 pass in the studied sequence. Matrix32 reduces projected tensor payload by 552,960 bytes (0.489%) relative to compact INT4. Its paired 95% PPL ratio interval is 1.02224–1.03833, below the prespecified upper limit of 1.05. The paired token top-1 difference is -0.3467 percentage points, with interval -0.7731 to +0.0772 percentage points; its lower bound exceeds the -1 percentage point threshold. This is evidence of a small tradeoff within the defined tolerances, not equality of quality.</p>
+</div>
+<div class="paragraph">
+<p>At the larger exact matched budgets, matrix selection does not establish the preregistered joint advantage over whole-block allocation: matrix96 has PPL ratio 1.00194 with interval 0.98967–1.01415; matrix480 has ratio 0.98728 with interval 0.97168–1.00324. Neither interval has an upper endpoint below one. The larger matrix assignment does have a positive top-1 interval, but the joint criterion is not satisfied. The negative matched-budget result remains equally important.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_7_storage_format_versus_learned_quality"><a class="anchor" href="#_7_storage_format_versus_learned_quality"></a>7. Storage format versus learned quality</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The subsequent 19-byte group64 packing experiment changes no frozen code or FP16 scale. For the exact Matrix32 assignment its physically written mixed code stream is 52,365,312 bytes and its scales are 3,317,760 bytes. Adding the unchanged 56,693,376 BF16 bytes yields a projected tensor payload of 112,376,448 bytes, compared with 113,095,296 bytes for compact INT4.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Format</th>
+<th class="tableblock halign-left valign-top">Projected pure pentary tensor bytes</th>
+<th class="tableblock halign-left valign-top">Projected Matrix32 tensor bytes</th>
+<th class="tableblock halign-left valign-top">Matrix32 saving vs INT4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Group22 + FP16</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">96,506,496</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">112,542,336</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">552,960 B (0.489%)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Group19 + FP16</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">91,529,856</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">112,376,448</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">718,848 B (0.636%)</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The original frozen Matrix32 quality is carried forward by exact code and scale identity; this is not a new held-out inference run. Pure pentary payload is now 19.07% smaller than the corresponding INT4 tensor payload, but the previously measured pure pentary quality remains substantially worse. The codec-only cost reported in Part I also prevents a claim of native inference acceleration. Storage, quality and decode cost remain independent constraints.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_8_discussion_and_prospective_questions"><a class="anchor" href="#_8_discussion_and_prospective_questions"></a>8. Discussion and prospective questions</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The current evidence supports four restricted conclusions:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Exact integer correctness and model-quality preservation are different outcomes.</p>
+</li>
+<li>
+<p>Small matched-budget adaptation recovers a portion of naive quantization damage; a degraded control must never substitute for the strongest relevant control.</p>
+</li>
+<li>
+<p>Sensitivity-ranked allocation can improve particular equal-byte selections, but most mixed configurations fail the preregistered near-INT4 gate. Only the smallest matrix-level assignment passes so far, with less than 1% projected-byte saving and tolerated—not zero—quality loss.</p>
+</li>
+<li>
+<p>Common compact metadata and lossless code packing improve storage accounting, but codec cost and native model performance must be measured separately.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The results are specific to one small parent model, a single training trajectory per arm, the disclosed protocols and selected test examples. Paired bootstrap intervals describe variation over the evaluated documents, not independent models or training seeds. Distinct holdout examples do not assure independence from upstream pretraining. The plain signed INT4 control is not GPTQ or AWQ; stronger ternary methods such as CAT-Q already exist. Five-level and fractional-bit representations and adaptive precision allocations have also been explored independently.</p>
+</div>
+<div class="paragraph">
+<p>A further matched activation-weighted, nonuniform five-level codebook protocol has been preregistered at the cutoff. It compares symmetric fixed and adaptive five-level alphabets against matched signed INT4 PTQ, prior QAT arms and the original model, with rounded FP16 scales and an additional untouched document subset. The adaptive ratio is selected per matrix on train-only reconstruction data and frozen before final scoring. No result from that registered experiment is reported here.</p>
+</div>
+<div class="paragraph">
+<p>Future work must include independent seeds and another model family, credible optimized PTQ and low-bit baselines, stronger adaptation curves, full serialized model accounting, and native prefill/decode throughput, RSS/VRAM and energy per token. These are necessary to advance beyond the current bounded case study. The research contribution is an auditable set of matched constraints, failures and conditional findings—not the invention of five-level arithmetic or an established commercial advantage.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_research_evidence"><a class="anchor" href="#_research_evidence"></a>Research evidence</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/091ae025f11f6d1c8a8951214002994d70a88513/docs/m5-alphabet-quality-screen.md">Naive quantization, 091ae02</a></p>
+</li>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/a1717e4b147ce49968ff09af3a2a00fbc65397d7/docs/m5-calibration-quality-screen.md">Activation-aware calibration, a1717e4</a></p>
+</li>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/ded7a21059fb7dec29d696b296e9e47f54d337a0/docs/m5-scale-distillation-screen.md">Scale distillation, ded7a21</a></p>
+</li>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/1fd6f8cd6f9801d981d6e220cbae05e6465148f7/qualification/m5-code-qat/V1_BLOCKED.md">V1 resource stop, 1fd6f8c</a></p>
+</li>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/4b1d5ffc98c9063c36382a40afe1d0e85e933b90/qualification/m5-code-qat/V2_TIMEOUT_V3_SEGMENTED.md">V2 timeout and continuation, 4b1d5ff</a></p>
+</li>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/fa1cef45f50b04f0442aafb153f6ff0794d6bfb0/docs/m5-code-qat-screen.md">V3 QAT report, fa1cef4</a></p>
+</li>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/19877e977c2874160cdda45b0949f8c319457cfe/docs/m5-mixed-precision-screen.md">Mixed precision, 19877e9</a></p>
+</li>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/aa647be8d3edd0c51fc60e84c8762a85bac8950f/docs/m5-scale-fp16-screen.md">FP16 scale report, aa647be</a></p>
+</li>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/ab57c164f36d53f09319f3925d679484aa994816/qualification/m5-scale-fp16/PROTOCOL.md">FP16 preregistration and pre-outcome amendment, ab57c16</a></p>
+</li>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/9dcca56e9e243d564a3be046e2ddc1ff6339f2ec/docs/m5-matrix-allocation.md">Matrix-level allocation, 9dcca56</a></p>
+</li>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/f6c55687b91df2d7fb873dc8a17b44e0a406d70c/docs/m5-pentary19-packing.md">Exact dense group19 packing, f6c5568</a></p>
+</li>
+<li>
+<p><a href="https://github.com/smartresponsor/computing/blob/45d250731416814c05b8ccdefc909da1dc6f315a/qualification/m5-adaptive5/PROTOCOL.md">Registered adaptive five-level protocol, 45d2507</a> (design only; not a completed experiment).</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_related_work"><a class="anchor" href="#_related_work"></a>Related work</h2>
+<div class="sectionbody">
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>Ma et al. (2024). <a href="https://arxiv.org/abs/2402.17764">The Era of 1-bit LLMs: All Large Language Models are in 1.58 Bits</a>. Preprint. Native ternary training, not a matched retrofit.</p>
+</li>
+<li>
+<p>Wang et al. (2025). <a href="https://arxiv.org/abs/2502.11880">Bitnet.cpp: Efficient Edge Inference for Ternary LLMs</a>. Preprint landing page; native systems baseline.</p>
+</li>
+<li>
+<p>Liu et al. (2025). <a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/83b17fb3369b1effa97ca5409526b02e-Abstract-Conference.html">ParetoQ: Improving Scaling Laws in Extremely Low-bit LLM Quantization</a>. NeurIPS. Important matched-bitwidth comparator.</p>
+</li>
+<li>
+<p>Lee and Song (2025). <a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/10df8641edc837ca49360d5fb1d182f0-Abstract-Conference.html">Q-Palette: Fractional-Bit Quantizers Toward Optimal Bit Allocation for Efficient LLM Deployment</a>. NeurIPS. Fractional-bit allocation and optimized kernels.</p>
+</li>
+<li>
+<p>Frantar et al. (2023). <a href="https://arxiv.org/abs/2210.17323">GPTQ</a>. A strong PTQ comparator not implemented in this study.</p>
+</li>
+<li>
+<p>Lin et al. <a href="https://arxiv.org/abs/2306.00978">AWQ</a>. Activation-aware comparison; our diagonal moment scheme is not AWQ. Du et al. (2024), <a href="https://aclanthology.org/2024.acl-long.7/">BitDistiller</a>, ACL, establishes prior QAT/distillation methods.</p>
+</li>
+<li>
+<p>Wang et al. (2026). <a href="https://proceedings.mlr.press/v306/wang26dr.html">CAT-Q: Cost-efficient and Accurate Ternary Quantization for LLMs</a>. ICML, PMLR 306:127761–127779. A published alternative for ternary quantization of pretrained models. Different models and compute budget; no direct numerical comparison.</p>
+</li>
+<li>
+<p>Independent <a href="https://huggingface.co/Kyworn/pentanet-124m/blob/main/PentaNet_NeurIPS_Draft.md">PentaNet technical draft</a> describes native five-level training at 124M parameters. Peer review not confirmed; no direct metric comparison.</p>
+</li>
+<li>
+<p>Independent <a href="https://huggingface.co/dharun2049/MAE">MAE/PQ5 model card</a> documents five-state encoding and compact group scales. Peer review not confirmed, reconstructed inference path. In particular its adaptive alphabet and metadata differ.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>The peer-reviewed references describe established prior art. PentaNet and MAE/PQ5 are separately identified public technical artifacts; their peer-review status and originally referenced exact revisions are not confirmed. We do not make numerical comparisons to those artifacts or claims of priority.</p>
+</div>
+</div>
+</div>
+</article>
+  </div>
+</main>
+</div>
+<footer class="footer">
+  <nav class="owner-footer-nav" aria-label="Footer">
+    <a href="../../article/">Articles</a>
+    <a href="../../component/">Components</a>
+    <a href="../../quality-atlas/">Quality Atlas</a>
+    <a href="../../manifest/">Manifest</a>
+    <a href="../../about/">About</a>
+    <a href="../../owner/">Owner</a>
+    <a href="../../support/">Support</a>
+    <a href="../../contact/">Contact</a>
+  </nav>
+  <div class="owner-footer-badges" aria-label="Platform and quality stack">
+    <img class="owner-footer-badge" src="../../_/img/github-badge.svg" alt="GitHub">
+    <img class="owner-footer-badge" src="../../_/img/symfony-badge.svg" alt="Symfony">
+    <img class="owner-footer-badge" src="../../_/img/php-badge.svg" alt="PHP">
+    <img class="owner-footer-badge" src="../../_/img/qodana-badge.svg" alt="Qodana">
+  </div>
+  <div class="owner-footer-brand" aria-label="Brand ownership">
+    <span>Marketing America Corp</span>
+    <span>High Hopes</span>
+  </div>
+</footer>
+  </body>
+</html>
