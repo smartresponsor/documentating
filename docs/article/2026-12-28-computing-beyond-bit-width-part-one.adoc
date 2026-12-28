@@ -118,3 +118,7 @@ The next article examines the quality/storage frontier rather than assuming that
 == Continue the series
 
 xref:article/computing-beyond-bit-width-part-two.adoc[Part II: Recovering model quality under a restricted adaptation budget]
+
+xref:article/computing-beyond-bit-width-part-three.adoc[Part III: Learning curves and independent validation]
+
+xref:article/computing-beyond-bit-width-part-four.adoc[Part IV: Where mixed precision stops paying off]
