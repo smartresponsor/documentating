@@ -64,6 +64,14 @@ Adaptive72 requires a projected 91,530,276 tensor bytes, including its ratio sid
 
 The results support continued likelihood recovery across locally distinct corpora, not competitive quality. Upstream pretraining overlap is unknown. The study uses one parent model and single training trajectories, and document bootstrap intervals do not measure training-seed variation. A full benchmark, other tasks and stronger quantization baselines remain necessary.
 
+== From model quality to a useful personal assistant
+
+There is a separate, encouraging observation from our BitNet work. Using Microsoft's BitNet b1.58 2B4T I2_S model and its compatible upstream CPU runner, an existing Intel i7-9750H laptop generated text at 8.23 and 8.03 tokens per second in two CPU-only smoke runs. Both used two threads, context 128, one six-token prompt and 12 requested tokens; peak process RSS was approximately 1.80 GiB. The repeated greedy text was identical.
+
+For a reader without a dedicated graphics card, this demonstrates a modest but concrete starting point: a compact language model can generate text on an ordinary CPU. It does not demonstrate a capable autonomous agent, robust answer quality or comparative energy efficiency. No custom Computing kernel was used. The BitNet smoke test is distinct from the SmolLM2 conversion experiments above.
+
+Source: https://github.com/smartresponsor/computing/blob/dde26b10df88a5c5d74ab48003b91b34829ac67e/docs/m5-bitnet-first-model-smoke.md[CPU-only real-model smoke report].
+
 == 5. Engineering consequence
 
 The next question is whether selective use of the improved representation can preserve useful quality at a meaningful byte budget. Part IV tests that proposition rather than extrapolating a convergence curve or assuming further short adaptation will close the gap.
