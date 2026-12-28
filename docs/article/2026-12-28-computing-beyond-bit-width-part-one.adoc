@@ -1,0 +1,120 @@
+= Beyond Bit Width: When Fewer Weight States Do Not Make Inference Faster
+:page-slug: computing-beyond-bit-width-part-one
+:page-published: 2026-12-28
+:page-author: Oleksandr Tishchenko
+:description: Computing research note, Part I. Exact low-cardinality computation, physical packing and measured CPU/GPU boundaries on commodity hardware.
+:page-tags: Computing, AI, low-bit quantization, CPU, GPU, BitNet, pentary, numerical verification
+
+_Research note, Part I of a continuing series. Evidence cutoff: 28 December 2026 UTC. This is a bounded engineering case study, not a claim of a new alphabet, a completed benchmark suite, or peer-reviewed superiority._
+
+Evidence snapshot: https://github.com/smartresponsor/computing/tree/45d250731416814c05b8ccdefc909da1dc6f315a[Computing, 45d2507]. The linked reports and receipts document the experiments; independent reproduction is still outstanding. Editorial drafting and evidence cross-checking were AI-assisted.
+
+== Abstract
+
+Reducing the cardinality of a weight alphabet does not automatically reduce inference cost. In the Computing research program we separate exact integer execution, physical weight storage, model quality and execution latency. On an Intel i7-9750H and NVIDIA GTX 1650 Max-Q, a verified GPU integer path did not outperform a mature CPU full-operator comparator in a limited single-token BitNet pilot. A subsequent lossless packing experiment reduced a 64-weight five-level group from 22 bytes to 19 bytes while preserving every integer code and FP16 scale, but the new scalar C decoder was 2.32 times slower by median decode time. These results motivate a distinction between storage representation and execution representation, rather than a general claim about CPU or GPU superiority.
+
+== 1. Introduction
+
+A model's nominal numerical precision is not, by itself, a reliable measure of inference cost. Reducing the number of possible weight values decreases the information needed to describe those values, but deployment also requires scale metadata, physical packing rules, compatible matrix kernels, activation processing, and an execution engine. The benefit of quantization can be reduced by any of these components. More importantly, a more compact representation is useful only to the extent that the resulting model retains acceptable quality.
+
+We began with a deliberately narrow engineering question: can discrete, low-cardinality representations help run language-model operators on accessible commodity hardware, without silently changing the mathematical operation or sacrificing the quality of the model? Rather than assume that a GPU is faster, that a smaller alphabet is more efficient, or that correct matrix multiplication implies correct language-model behavior, we separate these propositions and test them independently.
+
+Our research compares weight alphabets of three, five and sixteen levels. The ternary alphabet is the familiar set of negative, zero and positive unit values; the pentary alphabet adds the two signed magnitude-two values. The five-level case is interesting because it provides additional expressiveness while preserving simple integer coefficients. Its theoretical maximum information per symbol is log2(5), approximately 2.322 bits. This is neither a promise of 2.322 physical bits per stored weight nor a new numbering system.
+
+Prior work establishes substantial context. BitNet b1.58 demonstrates the feasibility of training ternary language models, while bitnet.cpp develops efficient native ternary kernels (Ma et al., 2024; Wang et al., 2025). ParetoQ studies comparable learning regimes across several extreme bit widths (Liu et al., 2025). Q-Palette addresses fractional-bit representation and mixed allocation under practical resource constraints (Lee and Song, 2025). We therefore begin from the premise that both low-cardinality arithmetic and adaptive precision are established research areas. Our question is the extent to which an explicitly constrained, reproducible CPU-first approach can make these concepts useful on the hardware and models available to us.
+
+== 2. Representation and accounting
+
+Three independent quantities must not be conflated:
+
+. The maximum information content of an alphabet of N symbols, log2(N).
+. The physical bytes required for the specified weight codes, scale representation, padding, unchanged tensors and container metadata.
+. The resources consumed during execution: resident weight state, temporary buffers, activations, cache, data transfers, time and energy.
+
+For a group of 64 weights, our reference packing uses 13 bytes for ternary codes, 22 for pentary codes and 32 for INT4 codes. The ternary and pentary codes use explicit digit packing and group padding; these choices are not necessarily optimal. The original experiments stored one FP64 scale per group. Subsequent experiments replace it with IEEE binary16 (FP16) scales and independently qualify a denser five-level code format without modifying code values or already-qualified FP16 scales.
+
+[cols="1,1,1,1,1",options="header"]
+|===
+|Weight representation |Alphabet capacity, bits |Code payload, bits/weight |With FP64 scale, bits/weight |With FP16 scale, bits/weight
+|Three levels |1.585 |1.625 |2.625 |1.875
+|Five levels (group22 reference) |2.322 |2.750 |3.750 |3.000
+|Five levels (dense group19) |2.322 |2.375 |3.375 |2.625
+|Sixteen levels |4.000 |4.000 |5.000 |4.250
+|===
+
+The FP64 column for dense group19 is arithmetic accounting, not a separately evaluated FP64 configuration. These are group-local accounting figures. They do not include unquantized embeddings, normalizations or container metadata and do not measure runtime memory. The physical format, not alphabet entropy alone, determines the weight payload. The implication for the study is that competing formats must use equally justified metadata precision, and every claimed saving must be referred to a common quality and storage baseline.
+
+== 3. Exact execution comes before performance
+
+We first evaluated integer matrix operations independently of model quality. Signed INT8 activations and ternary/pentary weights were compared with an exact integer reference using an i64 accumulation contract. The registered E28 campaign credited 525 actual GPU compute runs, separate from two no-launch contract checks. It included model-shaped projections, repetition and metamorphic tests; a protected raw evidence audit covered 504 native runs. The result qualifies exactness and the recorded bounded execution windows only. Earlier failed or unadmitted configurations are retained rather than retrospectively classified as passes.
+
+The next campaign, E29, compared cold and warm execution using 16 registered GPU fixtures, 48 pairs and 96 actual launches. A cold call includes costs that a retained-weight warm operation can avoid. CPU and GPU performance comparisons therefore must specify the interval measured, weight lifetime, initialization and transfer assumptions. An optimized AVX2 CPU comparator was necessary because the scalar reference, while appropriate for correctness testing, was an artificially weak performance target.
+
+On the available Gold host (Intel i7-9750H and NVIDIA GTX 1650 Max-Q), the optimized ternary CPU warm comparator had lower measured medians in six of eight configurations, including two near ties; the GPU warm API was faster in two batched configurations. These limited medians do not establish a universal CPU/GPU ordering or a measured sustained crossover. The GPU's warm API and full request cost are distinct; retained-weight reuse beyond the tested pair requires separate evidence.
+
+== 4. One real model operator
+
+We then exercised actual BitNet b1.58 2B4T feed-forward projection weights and captured activations, rather than relying exclusively on synthetic shapes. For a single-token FFN-up operator (6912 by 2560), three paired GPU runs produced 41,472 exact integer outputs and the same number of FP32 reconstructed outputs, all matching the captured reference. The protected raw host-safety audit was not independently repeated for this small real-tensor pilot.
+
+[cols="1,1,1",options="header"]
+|===
+|Path / interval |Median (ms) |Samples
+|Existing GGML CPU full operator |0.576 |15
+|Existing Quintrit CPU full operator |0.705 |15
+|GPU cold integer API |4.390 |3
+|GPU warm integer API |2.123 |3
+|GPU entire measured pair |1080.482 |3
+|===
+
+The GPU integer API excludes activation quantization and the floating-point epilogue, whereas the CPU measurements include them. Despite that narrower scope, the GPU median was slower for this operator on this host. This result does not disprove GPU acceleration; it rejects acceleration of this particular workload under the measured configuration and motivates CPU-first selection until comparable evidence supports another choice.
+
+== 5. Packing more densely may cost more to decode
+
+The 22-byte representation was a convenient baseline, not the smallest possible byte-aligned group. A group of 64 five-state digits has 5^64 possible codewords. It requires ceil(64 log2(5)) = 149 bits, so a fixed byte-aligned group requires at least 19 bytes. A conventional radix encoding realizes that bound by partitioning the 64 digits into chunks of 27, 27 and 10, stored little-endian in 8, 8 and 3 bytes respectively. Noncanonical chunk integers are rejected. This is a standard radix-packing construction, not a novel compression algorithm.
+
+This is 2.375 code bits/weight, or 2.625 bits/weight including one FP16 group scale, compared with 3.000 bits/weight for the old five-level representation. The packing changes neither the integer coefficients nor the scale values. Independent Python and C implementations verified exact round trips across 1,658,880 groups, 106,168,320 integer digits and 210 matrices. Each physical code stream and matrix segment was checked.
+
+[cols="1,1,1",options="header"]
+|===
+|Quantity |Previous group22 |Dense group19
+|Pure pentary code stream |36,495,360 B |31,518,720 B
+|FP16 scales |3,317,760 B |3,317,760 B
+|Projected tensor payload including unchanged BF16 tensors |96,506,496 B |91,529,856 B
+|Scalar C full-stream decode median |68.366 ms |158.682 ms
+|===
+
+The code stream shrinks by 13.64%, but the new decoder takes 2.321 times the old median runtime. Seven paired CPU-only decodes, interleaved in opposite order, used the same resident digit output buffer with exact comparison outside the timed interval. This is codec-only latency on strict, unoptimized scalar C implementations, not a native fused matrix kernel, model throughput, transfer cost or energy benchmark. The projected tensor payload excludes container overhead and runtime states.
+
+The packing experiment establishes a practical engineering distinction: an archival or transmission representation can be different from the representation used by a latency-sensitive kernel. Before adopting the dense format for execution, the native implementation must demonstrate that unpacking, reuse, transfers and the actual compute workload produce a net benefit.
+
+== 6. Implications for the research architecture
+
+Three questions should remain separate in a reproducible evaluation:
+
+* Is the intended integer operation implemented exactly?
+* Does the representation preserve an acceptable level of model quality at a measured or explicitly projected storage budget?
+* Does a deployment using that representation improve a matched runtime metric?
+
+The first cannot establish the second, and the second cannot establish the third. On this hardware the initial CPU-first device selection was an evidence-based decision, not a general architecture preference. The packing result is another negative performance result that is useful precisely because it restricts what can be claimed.
+
+The next article examines the quality/storage frontier rather than assuming that fewer possible values are inherently better.
+
+== Research evidence
+
+* https://github.com/smartresponsor/computing/blob/639b54d3b2a5725f600a1d6e0fd3cc42a871bc32/docs/e28-gpu-correctness-receipt.md[E28 exactness receipt, 639b54d]
+* https://github.com/smartresponsor/computing/blob/639b54d3b2a5725f600a1d6e0fd3cc42a871bc32/docs/e29-paired-performance.md[E29 performance, 639b54d]
+* https://github.com/smartresponsor/computing/blob/639b54d3b2a5725f600a1d6e0fd3cc42a871bc32/docs/e30-device-selection-decision.md[E30 design decision, 639b54d]
+* https://github.com/smartresponsor/computing/blob/194c3520c1f1e2c051a561fee283e7e8d5e44b35/docs/m5-real-operator-gpu-pilot.md[Real-operator GPU pilot, 194c352]
+* https://github.com/smartresponsor/computing/blob/f6c55687b91df2d7fb873dc8a17b44e0a406d70c/docs/m5-pentary19-packing.md[Exact dense group19 packing and scalar codec comparison, f6c5568]
+
+== Related work
+
+* Ma et al. (2024), https://arxiv.org/abs/2402.17764[The Era of 1-bit LLMs: All Large Language Models are in 1.58 Bits], native ternary training.
+* Wang et al. (2025), https://arxiv.org/abs/2502.11880[Bitnet.cpp: Efficient Edge Inference for Ternary LLMs], native CPU kernels.
+* Ma et al. (2025), https://arxiv.org/abs/2504.12285[BitNet b1.58 2B4T Technical Report], the model underlying the real-operator pilot.
+* Liu et al. (2025), https://proceedings.neurips.cc/paper_files/paper/2025/hash/83b17fb3369b1effa97ca5409526b02e-Abstract-Conference.html[ParetoQ], matched low-bit research framework.
+* Lee and Song (2025), https://proceedings.neurips.cc/paper_files/paper/2025/hash/10df8641edc837ca49360d5fb1d182f0-Abstract-Conference.html[Q-Palette], fractional-bit representation and allocation.
+
+== Continue the series
+
+xref:article/computing-beyond-bit-width-part-two.adoc[Part II: Recovering model quality under a restricted adaptation budget]
