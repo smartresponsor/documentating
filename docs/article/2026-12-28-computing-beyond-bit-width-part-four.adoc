@@ -81,6 +81,20 @@ The next engineering stage is a bounded hardware evaluation of an established CP
 
 The practical contribution of this series is the separation of arithmetic correctness, storage efficiency, model quality and measured execution economics. A custom engine must earn its place against existing implementations rather than inherit a performance claim from a compact representation.
 
+== 6. CPU-first AI: an accessible path to dedicated local agents
+
+A GPU need not be the price of admission to personal AI. My working hypothesis is _One agent, one CPU_: start with CPU execution for a modest local agent, measure independent concurrent workloads as demand grows, and add accelerators where their benefits justify the cost. This is not a requirement to dedicate an entire physical processor to each agent.
+
+For households, students and small businesses with constrained budgets, reusing an existing desktop, laptop or second-hand server could reduce the initial purchase barrier. That opportunity is especially relevant for intermittent tasks such as drafting, document assistance or simple local automation, provided the selected model is sufficiently capable. These are prospective use cases, not demonstrated agent workloads.
+
+The evidence is limited but informative. A compatible upstream BitNet CPU runner generated roughly eight tokens per second on two threads of an existing laptop CPU (https://github.com/smartresponsor/computing/blob/dde26b10df88a5c5d74ab48003b91b34829ac67e/docs/m5-bitnet-first-model-smoke.md[two smoke runs]). Separately, optimized CPU medians were lower in six of eight tested ternary configurations, including two near ties; GPU warm-API medians were lower in two batched configurations. Neither experiment establishes whole-model CPU superiority. Our SmolLM2 conversion results also show why compact weights cannot substitute for acceptable model quality.
+
+The economic question is not the price of a processor alone. It is the cost of a complete usable system, including memory, electricity, cooling, maintenance and the time required to finish a task. An existing CPU may have a low incremental acquisition cost, while a GPU or cloud service may be more economical for other workloads. We have not measured those comparative costs or energy consumption.
+
+The next stage will investigate server execution using the https://github.com/smartresponsor/computing/tree/dde26b10df88a5c5d74ab48003b91b34829ac67e/qualification/e22-portable-benchmark[E22 portable benchmark protocol]. Independent concurrent sequences must be distinguished from token batching. The goal is to measure useful throughput, response latency and memory at comparable quality, and energy only where metering permits. Server capacity, multi-agent scaling and economic advantage remain open questions.
+
+The consumer-facing proposition is therefore deliberately simple: start with the hardware you have, and upgrade when the workload demonstrates a need.
+
 == Research evidence
 
 * https://github.com/smartresponsor/computing/blob/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1/docs/m5-qat-mixed-allocation.md[m5-qat-mixed-allocation]
