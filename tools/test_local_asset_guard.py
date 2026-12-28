@@ -32,7 +32,12 @@ def main() -> None:
         outside.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding='utf-8')
         absolute = root / 'absolute.svg'
         absolute.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding='utf-8')
-        (images / 'escape.svg').symlink_to(outside)
+        try:
+            (images / 'escape.svg').symlink_to(outside)
+        except (OSError, NotImplementedError):
+            if sys.platform != 'win32':
+                raise
+            pass  # Windows without Developer Mode may prohibit symlink creation.
         absolute_target = absolute.resolve().as_posix()
         (source / 'article.adoc').write_text(
             '\n'.join([
@@ -50,7 +55,8 @@ def main() -> None:
             encoding='utf-8',
         )
         missing = missing_local_images(source, images)
-        expected = ['missing-chart.svg', '../outside.svg', absolute_target, 'escape.svg']
+        expected = ['missing-chart.svg', '../outside.svg', absolute_target]
+        expected.append('escape.svg')  # Reject a missing target or a symlink escape.
         if missing != expected:
             raise SystemExit(f'[local-asset-guard] expected {expected}, got {missing}')
 

@@ -29,8 +29,10 @@ tools/build_site.ps1
 Equivalent manual sequence:
 
 ```bash
-python3 tools/build_antora_site.py
-npx antora antora-playbook.yml --fetch
+npm run build:content
+npm test
+node tools/run_antora.mjs
+node tools/run_python.mjs tools/verify_public_site_outputs.py
 ```
 
 ## Why this matters
@@ -43,4 +45,4 @@ If you run Antora directly without rebuilding `.antora-src/` first, the site can
 
 ## CI
 
-The GitHub Pages workflow already uses the canonical sequence.
+Build and validate locally from a clean checkout. Run `npm ci` and `bash tools/fetch_pinned_antora_ui.sh` before the canonical build. GitHub Actions checks committed source without compiling Antora; the manual Pages workflow only inspects the already published static artifact. Follow [LOCAL_PUBLICATION.md](LOCAL_PUBLICATION.md) to publish the reviewed artifact with a non-force push to `gh-pages`. Retired remote preview workflows remain available in Git history.

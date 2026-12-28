@@ -4,5 +4,5 @@ $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 Set-Location $root
 
-python tools/build_antora_site.py
-node tools/run_antora.mjs
+npm run build
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
