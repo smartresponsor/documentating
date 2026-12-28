@@ -13,6 +13,12 @@ Evidence snapshot: https://github.com/smartresponsor/computing/tree/45d250731416
 
 Reducing the cardinality of a weight alphabet does not automatically reduce inference cost. In the Computing research program we separate exact integer execution, physical weight storage, model quality and execution latency. On an Intel i7-9750H and NVIDIA GTX 1650 Max-Q, a verified GPU integer path did not outperform a mature CPU full-operator comparator in a limited single-token BitNet pilot. A subsequent lossless packing experiment reduced a 64-weight five-level group from 22 bytes to 19 bytes while preserving every integer code and FP16 scale, but the new scalar C decoder was 2.32 times slower by median decode time. These results motivate a distinction between storage representation and execution representation, rather than a general claim about CPU or GPU superiority.
 
+== Why this matters outside the laboratory
+
+Does a personal AI assistant really require a dedicated graphics card? For a household, student or small business with a limited hardware budget, the ability to reuse an existing computer may matter more than peak benchmark throughput. This motivates a CPU-first question, not a presumption that CPUs are universally faster or cheaper. Parts III and IV return to the practical implications of the experiments.
+
+A forthcoming Dell PowerEdge R730 study will ask whether the useful unit of CPU allocation is a whole node, a socket or a group of cores. The aim is to identify where additional compute stops improving useful inference because of shared memory and interconnect constraints. Part IV develops this question as an economic hypothesis, not a measured server result.
+
 == 1. Introduction
 
 A model's nominal numerical precision is not, by itself, a reliable measure of inference cost. Reducing the number of possible weight values decreases the information needed to describe those values, but deployment also requires scale metadata, physical packing rules, compatible matrix kernels, activation processing, and an execution engine. The benefit of quantization can be reduced by any of these components. More importantly, a more compact representation is useful only to the extent that the resulting model retains acceptable quality.
@@ -118,3 +124,7 @@ The next article examines the quality/storage frontier rather than assuming that
 == Continue the series
 
 xref:article/computing-beyond-bit-width-part-two.adoc[Part II: Recovering model quality under a restricted adaptation budget]
+
+xref:article/computing-beyond-bit-width-part-three.adoc[Part III: Learning curves and independent validation]
+
+xref:article/computing-beyond-bit-width-part-four.adoc[Part IV: Where mixed precision stops paying off]

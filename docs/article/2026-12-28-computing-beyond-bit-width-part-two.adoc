@@ -133,6 +133,12 @@ The subsequent 19-byte group64 packing experiment changes no frozen code or FP16
 
 The original frozen Matrix32 quality is carried forward by exact code and scale identity; this is not a new held-out inference run. Pure pentary payload is now 19.07% smaller than the corresponding INT4 tensor payload, but the previously measured pure pentary quality remains substantially worse. The codec-only cost reported in Part I also prevents a claim of native inference acceleration. Storage, quality and decode cost remain independent constraints.
 
+== A practical constraint for affordable AI
+
+A smaller model file is valuable only if the model remains useful. For someone who wants a local assistant on hardware they already own, sacrificing too much answer quality to save memory can defeat the purpose. The following articles therefore examine quality recovery and the limits of selective compression before considering hardware purchases.
+
+Prepared low-bit weights, including native ternary models, may enable inexpensive dedicated nodes, but storage savings alone cannot establish how many useful agents a server can support. The forthcoming R730 study will examine runtime resource allocation at fixed model quality; Part IV outlines the scale-out versus scale-up question.
+
 == 8. Discussion and prospective questions
 
 The current evidence supports four restricted conclusions:
@@ -176,3 +182,11 @@ Future work must include independent seeds and another model family, credible op
 . Independent https://huggingface.co/dharun2049/MAE[MAE/PQ5 model card] documents five-state encoding and compact group scales. Peer review not confirmed, reconstructed inference path. In particular its adaptive alphabet and metadata differ.
 
 The peer-reviewed references describe established prior art. PentaNet and MAE/PQ5 are separately identified public technical artifacts; their peer-review status and originally referenced exact revisions are not confirmed. We do not make numerical comparisons to those artifacts or claims of priority.
+
+== Continue the series
+
+xref:article/computing-beyond-bit-width-part-one.adoc[Part I: When fewer weight states do not make inference faster]
+
+xref:article/computing-beyond-bit-width-part-three.adoc[Part III: Learning curves and independent validation]
+
+xref:article/computing-beyond-bit-width-part-four.adoc[Part IV: Where mixed precision stops paying off]

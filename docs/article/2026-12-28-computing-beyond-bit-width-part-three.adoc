@@ -1,0 +1,97 @@
+= Beyond Bit Width: Learning Curves and Independent Validation
+:page-slug: computing-beyond-bit-width-part-three
+:page-published: 2026-12-28
+:page-author: Oleksandr Tishchenko
+:description: Matched adaptation trajectories and frozen cross-corpus evaluation.
+:page-tags: Computing, AI, quantization, QAT, INT4, pentary, reproducibility
+
+_Research note. Evidence cutoff: 28 December 2026 UTC. Bounded single-model engineering study; independent reproduction remains outstanding. Editorial drafting was AI-assisted._
+
+Evidence snapshot: https://github.com/smartresponsor/computing/tree/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1[Computing, 6d6b181].
+
+xref:article/computing-beyond-bit-width-part-one.adoc[Part I] | xref:article/computing-beyond-bit-width-part-two.adoc[Part II] | xref:article/computing-beyond-bit-width-part-four.adoc[Part IV]
+
+== Abstract
+
+A compact weight alphabet can recover prediction quality during adaptation without becoming competitive with a stronger representation. Continuing the SmolLM2-135M conversion study, we examine matched fixed and adaptive five-level codebooks against signed INT4. A continuation from 48 to 72 optimizer steps reduces adaptive perplexity by 4.40% on a fresh LAMBADA subset and by 5.86% on a frozen HellaSwag subset. The latter improves normalized answer selection from 37 to 41 out of 128, but the accuracy interval includes zero. The projected tensor payload is 19.07% smaller than INT4; quality parity remains unestablished.
+
+== 1. A more flexible alphabet
+
+Part II introduced a registered adaptive symmetric five-level codebook. Instead of treating the ratio between inner and outer nonzero magnitudes as universal, the adaptive representation selects a ratio per matrix. The additional metadata occupies 420 bytes across 210 matrices. The dense 19-byte group packing and FP16 scales retain the physical accounting established in Parts I and II.
+
+The question is whether the added flexibility improves quality under a matched adaptation budget, not whether five states constitute a new numerical system. All quality evaluations use dense dequantized execution; the experiments do not establish native inference acceleration.
+
+== 2. Matched continuation
+
+In the 24-to-48-step campaign, adaptive perplexity fell by 7.22% and its relative gap to INT4 narrowed by 8.87%. Fixed five-level and INT4 did not improve on that evaluation split. The next campaign preserves AdamW moments and counters, 4,101,120 trainable parameters, frozen ratios, clipping and the KL/CE objective. Learning rates are halved in all arms. New teacher windows are disjoint from earlier local windows.
+
+The 48-to-72 comparison uses 128 previously unused LAMBADA documents and 10,256 scored tokens. All modes receive identical evaluation inputs.
+
+[cols="1,1,1,1",options="header"]
+|===
+|Arm |PPL at 48 |PPL at 72 |Paired change (95% interval)
+|Fixed five-level |91.6904 |83.9708 |-8.42% (-10.02 to -6.78%)
+|Adaptive five-level |77.5902 |74.1777 |-4.40% (-5.46 to -3.34%)
+|INT4 |33.9311 |33.1620 |-2.27% (-2.90 to -1.61%)
+|===
+
+All three pass the registered continuation criterion: upper paired PPL ratio below one and lower token top-1 difference at least -1 percentage point. Intervals use 10,000 document-paired bootstrap replicates. Adaptive remains better than fixed, although fixed improves more during this particular continuation. The adaptive-to-INT4 relative PPL gap narrows 2.18% (95% interval 0.98–3.38%).
+
+These are within-split comparisons. Different holdout samples prevent treating the raw scores from successive campaigns as a single scaling curve. The absence of a matched constant-learning-rate arm also prevents attributing recovery causally to the learning-rate reduction.
+
+== 3. Frozen cross-corpus validation
+
+Repeated LAMBADA subsets are not independent external task validation. We therefore evaluate frozen checkpoints on 128 HellaSwag questions, with four choices per question and 3,787 scored correct-ending tokens per mode. No weights are retrained. The local protocol ranks choices by token-normalized likelihood and is not the full official benchmark harness.
+
+[cols="1,1,1,1",options="header"]
+|===
+|Mode |Correct-ending PPL |Normalized correct answers |Accuracy
+|Adaptive48 |40.1692 |37/128 |28.91%
+|Adaptive72 |37.8163 |41/128 |32.03%
+|Fixed48 |47.1058 |42/128 |32.81%
+|Fixed72 |43.5717 |39/128 |30.47%
+|INT4-72 |15.7648 |61/128 |47.66%
+|Original |13.6459 |63/128 |49.22%
+|===
+
+Adaptive continuation improves correct-ending likelihood by 5.86% (95% interval -7.45 to -4.23%). Its normalized answer accuracy changes by +3.12 percentage points (interval -2.34 to +8.59). This passes the registered joint improvement/noninferiority gate, but does not establish a positive accuracy improvement. Fixed continuation improves likelihood while failing the joint gate; INT4 continuation does not establish likelihood improvement.
+
+The distinction matters: assigning greater probability to the correct ending is not identical to ranking that ending above all distractors. A useful model evaluation must retain both metrics.
+
+== 4. Storage and quality remain separate
+
+Adaptive72 requires a projected 91,530,276 tensor bytes, including its ratio sidecar, versus 113,095,296 for INT4. The 19.07% reduction is not a measurement of installed model size, resident memory, latency or energy. On HellaSwag its PPL is 2.435 times the strongest prior INT4 control (95% interval 2.306–2.579). All near-INT4 gates fail.
+
+The results support continued likelihood recovery across locally distinct corpora, not competitive quality. Upstream pretraining overlap is unknown. The study uses one parent model and single training trajectories, and document bootstrap intervals do not measure training-seed variation. A full benchmark, other tasks and stronger quantization baselines remain necessary.
+
+== From model quality to a useful personal assistant
+
+There is a separate, encouraging observation from our BitNet work. Using Microsoft's BitNet b1.58 2B4T I2_S model and its compatible upstream CPU runner, an existing Intel i7-9750H laptop generated text at 8.23 and 8.03 tokens per second in two CPU-only smoke runs. Both used two threads, context 128, one six-token prompt and 12 requested tokens; peak process RSS was approximately 1.80 GiB. The repeated greedy text was identical.
+
+For a reader without a dedicated graphics card, this demonstrates a modest but concrete starting point: a compact language model can generate text on an ordinary CPU. It does not demonstrate a capable autonomous agent, robust answer quality or comparative energy efficiency. No custom Computing kernel was used. The BitNet smoke test is distinct from the SmolLM2 conversion experiments above.
+
+Source: https://github.com/smartresponsor/computing/blob/dde26b10df88a5c5d74ab48003b91b34829ac67e/docs/m5-bitnet-first-model-smoke.md[CPU-only real-model smoke report].
+
+The two software threads in the laptop smoke test do not establish a two-physical-core requirement or an optimal agent allocation. The next R730 cycle will investigate physical-core groups, SMT, socket locality and independent concurrent inference sequences, separating single-stream speed from aggregate capacity. These are prospective questions, not results.
+
+== 5. Engineering consequence
+
+The next question is whether selective use of the improved representation can preserve useful quality at a meaningful byte budget. Part IV tests that proposition rather than extrapolating a convergence curve or assuming further short adaptation will close the gap.
+
+== Research evidence
+
+* https://github.com/smartresponsor/computing/blob/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1/docs/m5-adaptive5-codebook.md[m5-adaptive5-codebook]
+* https://github.com/smartresponsor/computing/blob/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1/docs/m5-adaptive-qat.md[m5-adaptive-qat]
+* https://github.com/smartresponsor/computing/blob/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1/docs/m5-qat-learning-curve.md[m5-qat-learning-curve]
+* https://github.com/smartresponsor/computing/blob/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1/docs/m5-qat-lower-lr.md[m5-qat-lower-lr]
+* https://github.com/smartresponsor/computing/blob/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1/docs/m5-external-hellaswag.md[m5-external-hellaswag]
+
+== Related work
+
+* https://aclanthology.org/P19-1472/[Zellers et al. (2019), HellaSwag: Can a Machine Really Finish Your Sentence?]
+* https://arxiv.org/abs/2402.17764[BitNet b1.58], native low-bit training rather than matched retrofit.
+* https://arxiv.org/abs/2210.17323[GPTQ] and https://arxiv.org/abs/2306.00978[AWQ], stronger PTQ comparators not implemented here.
+
+== Continue the series
+
+xref:article/computing-beyond-bit-width-part-one.adoc[Part I] | xref:article/computing-beyond-bit-width-part-two.adoc[Part II] | xref:article/computing-beyond-bit-width-part-four.adoc[Part IV]
