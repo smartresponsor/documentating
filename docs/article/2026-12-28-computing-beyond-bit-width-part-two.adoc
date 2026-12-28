@@ -137,6 +137,8 @@ The original frozen Matrix32 quality is carried forward by exact code and scale 
 
 A smaller model file is valuable only if the model remains useful. For someone who wants a local assistant on hardware they already own, sacrificing too much answer quality to save memory can defeat the purpose. The following articles therefore examine quality recovery and the limits of selective compression before considering hardware purchases.
 
+Prepared low-bit weights, including native ternary models, may enable inexpensive dedicated nodes, but storage savings alone cannot establish how many useful agents a server can support. The forthcoming R730 study will examine runtime resource allocation at fixed model quality; Part IV outlines the scale-out versus scale-up question.
+
 == 8. Discussion and prospective questions
 
 The current evidence supports four restricted conclusions:
