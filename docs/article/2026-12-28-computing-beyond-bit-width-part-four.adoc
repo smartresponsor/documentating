@@ -1,0 +1,99 @@
+= Beyond Bit Width: Where Mixed Precision Stops Paying Off
+:page-slug: computing-beyond-bit-width-part-four
+:page-published: 2026-12-28
+:page-author: Oleksandr Tishchenko
+:description: Matrix and group allocation, joint adaptation and negative practical gates.
+:page-tags: Computing, AI, quantization, QAT, INT4, pentary, reproducibility
+
+_Research note. Evidence cutoff: 28 December 2026 UTC. Bounded single-model engineering study; independent reproduction remains outstanding. Editorial drafting was AI-assisted._
+
+Evidence snapshot: https://github.com/smartresponsor/computing/tree/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1[Computing, 6d6b181].
+
+xref:article/computing-beyond-bit-width-part-one.adoc[Part I] | xref:article/computing-beyond-bit-width-part-two.adoc[Part II] | xref:article/computing-beyond-bit-width-part-three.adoc[Part III]
+
+== Abstract
+
+Selective low-cardinality quantization can outperform random allocation at the same byte budget without outperforming a strong uniform INT4 control. We examine matrix-level sensitivity, joint QAT and group-level INT4-distilled allocation. At approximately 5% projected tensor savings, joint mixed QAT remains 15.77% worse in perplexity than matched INT4. Group-level ranking improves perplexity by 6.36% relative to random selection at identical bytes, yet remains 22.54% worse than matched INT4. These negative practical results motivate a finite stopping decision for the registered conversion campaign.
+
+== 1. From sensitivity to interactions
+
+Part II established that a small matrix assignment can pass a predefined near-INT4 quality screen, with less than one percent projected savings. Part III showed that pure adaptive five-level quality continues recovering but remains far from INT4. We now ask whether improved frozen weights and finer allocation change the useful size-quality frontier.
+
+The matrix-level campaign evaluates 210 individual substitutions and five fixed byte budgets. Its smallest 0.636% saving approaches matched INT4 only; at 5.085% savings perplexity is 16.56% higher. Individual sensitivity is not additive in the resulting model: at the 5% budget the ranking-set proxy error is +36.66 NLL, while a distinct confirmation window yields +79.59 NLL. These are separate measurements, not interchangeable estimates of the same sample.
+
+An additive score can be useful for selecting candidates, but the actual combined model must be evaluated independently.
+
+== 2. Joint adaptation at a fixed budget
+
+We continue a selected mixed matrix layout from step 72 to 96 with exact stitched optimizer state. Initial code, scale and ratio hashes match parent exports for all 210 matrices per arm. The two arms receive 3,072 teacher positions each, with 48 additional optimizer steps in total. Evaluation uses 128 fresh LAMBADA documents and 10,492 scored tokens.
+
+[cols="1,1,1,1",options="header"]
+|===
+|Mode |PPL |Token top-1 |Projected tensor bytes
+|Original |26.5732 |37.286% |269,030,016
+|Prior INT4 |32.1065 |34.884% |113,095,296
+|INT4-72 |33.2387 |35.265% |113,095,296
+|INT4-96 |32.7061 |35.103% |113,095,296
+|Mixed72 |38.8941 |32.835% |107,344,675
+|Mixed96 |37.8629 |32.835% |107,344,675
+|===
+
+Mixed continuation reduces PPL by 2.65% (95% interval -3.26 to -2.04%) and passes its recovery gate. Nevertheless, mixed96 remains 15.77% worse than matched INT4-96 (interval +14.48 to +17.06%) and 17.93% worse than the stronger prior INT4 control. All near-quality gates and the practical gate fail. The projected saving is 5.0848%, including a 27-byte format map.
+
+Joint optimization improves the selected representation; it does not make it competitive at the registered budget.
+
+== 3. Group-level allocation
+
+A finer-grained experiment fits four candidate outer ratios per group against frozen INT4-96, using activation-weighted diagonal disruption for ranking. It covers 1,658,880 groups and 106,168,320 weights across 210 matrices. Ranking uses 16 new windows and 2,048 activation observations per matrix; eight separate windows serve confirmation. No QAT is performed.
+
+The packed representation counts both format-map and ratio-index bytes. All five tested formats pass exact byte-parity verification. At the 5% budget, 459,775 groups are pentary and 1,199,105 retain their original INT4 codes. The map occupies 207,360 bytes and ratio tags 114,944 bytes. Actual projected tensor savings are 5,654,771 bytes.
+
+The frozen holdout comprises 128 new LAMBADA documents and 10,522 scored tokens.
+
+[cols="1,1,1,1",options="header"]
+|===
+|Mode |Projected saving |PPL |Token top-1
+|Prior INT4 |0% |33.5318 |35.326%
+|INT4-96 |0% |33.9528 |34.851%
+|Mixed96 |5.085% |39.0052 |32.912%
+|Ranked group1 |1% |35.1264 |34.357%
+|Ranked group2.5 |2.5% |37.2437 |33.720%
+|Ranked group5 |5% |41.6048 |32.560%
+|Ranked group10 |10% |53.8658 |29.823%
+|Random group5 |5% |44.4310 |31.391%
+|===
+
+At identical bytes, ranked group5 reduces PPL by 6.36% (95% interval -8.04 to -4.55%) and improves token top-1 by 1.169 percentage points (interval +0.662 to +1.687). The ranking therefore contains useful selection information. However, group5 increases PPL by 22.54% against matched INT4 (interval +20.68 to +24.47%). It also performs 6.66% worse than joint mixed96 at similar, not identical, savings.
+
+Group1 passes the near-quality gate against matched INT4 but not the stronger prior control. No candidate passes the strict dual gate. More allocation granularity is not by itself a solution.
+
+== 4. Interpreting the frontier
+
+The experiments use different holdout samples. Raw perplexities must not be pooled into a single frontier; within-experiment relative changes are the relevant comparisons. All reported bytes include the specified packed tensors and metadata, not a complete serving footprint. No native mixed-format kernel, throughput or energy benefit is established.
+
+A positive ranking result, a positive adaptation result and a negative competitive result can coexist. Reporting only the first two would conceal the central engineering constraint: useful savings must survive a strong quality comparator.
+
+== 5. A finite research decision
+
+The registered SmolLM2 retrofit campaign should close with a negative competitive result at the targeted five-percent saving. This does not establish universal inferiority of five-level arithmetic. Native low-bit training, a different parent model or a substantially different adaptation regime would constitute new hypotheses requiring new controls and budgets.
+
+The next engineering stage is a bounded hardware evaluation of an established CPU inference baseline on a qualified server, with matched inputs and explicit measurements of prefill, decode, latency and resident memory. Energy claims require actual measurement. No server result is reported here.
+
+The practical contribution of this series is the separation of arithmetic correctness, storage efficiency, model quality and measured execution economics. A custom engine must earn its place against existing implementations rather than inherit a performance claim from a compact representation.
+
+== Research evidence
+
+* https://github.com/smartresponsor/computing/blob/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1/docs/m5-qat-mixed-allocation.md[m5-qat-mixed-allocation]
+* https://github.com/smartresponsor/computing/blob/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1/docs/m5-joint-mixed-qat.md[m5-joint-mixed-qat]
+* https://github.com/smartresponsor/computing/blob/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1/docs/m5-group-allocation.md[m5-group-allocation]
+* https://github.com/smartresponsor/computing/blob/6d6b1812b2aaaae3bde7a905aa61a2ee86ada3f1/docs/m5-campaign-closeout-r730-decision-plan.md[m5-campaign-closeout-r730-decision-plan]
+
+== Related work
+
+* https://proceedings.neurips.cc/paper_files/paper/2025/hash/10df8641edc837ca49360d5fb1d182f0-Abstract-Conference.html[Q-Palette], fractional-bit allocation and optimized kernels.
+* https://proceedings.neurips.cc/paper_files/paper/2025/hash/83b17fb3369b1effa97ca5409526b02e-Abstract-Conference.html[ParetoQ], matched low-bit learning regimes.
+* https://arxiv.org/abs/2210.17323[GPTQ] and https://arxiv.org/abs/2306.00978[AWQ], relevant stronger controls not implemented here.
+
+== Continue the series
+
+xref:article/computing-beyond-bit-width-part-one.adoc[Part I] | xref:article/computing-beyond-bit-width-part-two.adoc[Part II] | xref:article/computing-beyond-bit-width-part-three.adoc[Part III]
