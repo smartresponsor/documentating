@@ -17,6 +17,8 @@ Reducing the cardinality of a weight alphabet does not automatically reduce infe
 
 Does a personal AI assistant really require a dedicated graphics card? For a household, student or small business with a limited hardware budget, the ability to reuse an existing computer may matter more than peak benchmark throughput. This motivates a CPU-first question, not a presumption that CPUs are universally faster or cheaper. Parts III and IV return to the practical implications of the experiments.
 
+A forthcoming Dell PowerEdge R730 study will ask whether the useful unit of CPU allocation is a whole node, a socket or a group of cores. The aim is to identify where additional compute stops improving useful inference because of shared memory and interconnect constraints. Part IV develops this question as an economic hypothesis, not a measured server result.
+
 == 1. Introduction
 
 A model's nominal numerical precision is not, by itself, a reliable measure of inference cost. Reducing the number of possible weight values decreases the information needed to describe those values, but deployment also requires scale metadata, physical packing rules, compatible matrix kernels, activation processing, and an execution engine. The benefit of quantization can be reduced by any of these components. More importantly, a more compact representation is useful only to the extent that the resulting model retains acceptable quality.
