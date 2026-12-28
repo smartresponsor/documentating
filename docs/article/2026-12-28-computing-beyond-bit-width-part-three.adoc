@@ -72,6 +72,8 @@ For a reader without a dedicated graphics card, this demonstrates a modest but c
 
 Source: https://github.com/smartresponsor/computing/blob/dde26b10df88a5c5d74ab48003b91b34829ac67e/docs/m5-bitnet-first-model-smoke.md[CPU-only real-model smoke report].
 
+The two software threads in the laptop smoke test do not establish a two-physical-core requirement or an optimal agent allocation. The next R730 cycle will investigate physical-core groups, SMT, socket locality and independent concurrent inference sequences, separating single-stream speed from aggregate capacity. These are prospective questions, not results.
+
 == 5. Engineering consequence
 
 The next question is whether selective use of the improved representation can preserve useful quality at a meaningful byte budget. Part IV tests that proposition rather than extrapolating a convergence curve or assuming further short adaptation will close the gap.
