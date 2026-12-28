@@ -176,3 +176,11 @@ Future work must include independent seeds and another model family, credible op
 . Independent https://huggingface.co/dharun2049/MAE[MAE/PQ5 model card] documents five-state encoding and compact group scales. Peer review not confirmed, reconstructed inference path. In particular its adaptive alphabet and metadata differ.
 
 The peer-reviewed references describe established prior art. PentaNet and MAE/PQ5 are separately identified public technical artifacts; their peer-review status and originally referenced exact revisions are not confirmed. We do not make numerical comparisons to those artifacts or claims of priority.
+
+== Continue the series
+
+xref:article/computing-beyond-bit-width-part-one.adoc[Part I: When fewer weight states do not make inference faster]
+
+xref:article/computing-beyond-bit-width-part-three.adoc[Part III: Learning curves and independent validation]
+
+xref:article/computing-beyond-bit-width-part-four.adoc[Part IV: Where mixed precision stops paying off]
